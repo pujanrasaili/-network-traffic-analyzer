@@ -1,5 +1,10 @@
 import scapy.all as scapy
 from scapy.layers.inet import IP, TCP, UDP, ICMP
+from scapy.layers.inet6 import (
+    IPv6, IPv6ExtHdrHopByHop, IPv6ExtHdrRouting,
+    IPv6ExtHdrDestOpt, IPv6ExtHdrFragment
+)
+from scapy.packet import NoPayload
 from colorama import Fore, Style, init
 from datetime import datetime
 import csv
@@ -18,39 +23,89 @@ def setup_log():
             writer = csv.writer(f)
             writer.writerow(["Time", "Protocol", "Source IP", "Destination IP", "Source Port", "Dest Port", "Size"])
 
-def get_protocol(packet):
-    if packet.haslayer(TCP):
-        return "TCP", Fore.GREEN
-    elif packet.haslayer(UDP):
-        return "UDP", Fore.YELLOW
-    elif packet.haslayer(ICMP):
-        return "ICMP", Fore.CYAN
+IPV6_EXTENSIONS = (
+    IPv6ExtHdrHopByHop,
+    IPv6ExtHdrRouting,
+    IPv6ExtHdrDestOpt,
+    IPv6ExtHdrFragment
+)
+
+
+def get_packet_layers(packet):
+    layer = packet
+
+    while not isinstance(layer, NoPayload):
+        if isinstance(layer, (IP, IPv6)):
+            break
+        layer = layer.payload
     else:
-        return "OTHER", Fore.WHITE
+        return None, None, None
+
+    if isinstance(layer, IP):
+        transport = None if layer.frag else layer.payload
+        return layer, transport, layer.proto
+
+    header = layer
+
+    while isinstance(header.payload, IPV6_EXTENSIONS):
+        header = header.payload
+
+        if isinstance(header, IPv6ExtHdrFragment) and header.offset:
+            return layer, None, header.nh
+
+    return layer, header.payload, header.nh
+
+
+def get_protocol(packet):
+    network, _, protocol = get_packet_layers(packet)
+
+    if protocol == 6:
+        return "TCP", Fore.GREEN
+    if protocol == 17:
+        return "UDP", Fore.YELLOW
+    if isinstance(network, IP) and protocol == 1:
+        return "ICMP", Fore.CYAN
+    if isinstance(network, IPv6) and protocol == 58:
+        return "ICMPv6", Fore.CYAN
+
+    return "OTHER", Fore.WHITE
+
 
 def process_packet(packet):
     global packet_count
-    if packet.haslayer(IP):
-        packet_count += 1
-        protocol, color = get_protocol(packet)
-        src_ip = packet[IP].src
-        dst_ip = packet[IP].dst
-        size = len(packet)
-        time = datetime.now().strftime("%H:%M:%S")
 
-        src_port = dst_port = "-"
-        if packet.haslayer(TCP):
-            src_port = packet[TCP].sport
-            dst_port = packet[TCP].dport
-        elif packet.haslayer(UDP):
-            src_port = packet[UDP].sport
-            dst_port = packet[UDP].dport
+    network, transport, _ = get_packet_layers(packet)
 
-        print(f"{color}[{time}] {protocol:<5} | {src_ip}:{src_port} → {dst_ip}:{dst_port} | Size: {size} bytes")
+    if network is None:
+        return
 
-        with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
-            writer = csv.writer(f)
-            writer.writerow([time, protocol, src_ip, dst_ip, src_port, dst_port, size])
+    packet_count += 1
+
+    protocol, color = get_protocol(packet)
+    src_ip = network.src
+    dst_ip = network.dst
+    size = len(packet)
+    time = datetime.now().strftime("%H:%M:%S")
+
+    src_port = dst_port = "-"
+
+    if isinstance(transport, (TCP, UDP)):
+        src_port = transport.sport
+        dst_port = transport.dport
+
+    print(
+        f"{color}[{time}] {protocol:<6} | "
+        f"{src_ip}:{src_port} -> {dst_ip}:{dst_port} | "
+        f"Size: {size} bytes"
+    )
+
+    with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow([
+            time, protocol, src_ip, dst_ip,
+            src_port, dst_port, size
+        ])
+
 
 def start_sniffing():
     setup_log()
