@@ -75,6 +75,16 @@ def get_protocol(packet):
     return "OTHER", Fore.WHITE
 
 
+def format_endpoint(address, port):
+    if port == "-":
+        return address
+
+    if ":" in address:
+        return f"[{address}]:{port}"
+
+    return f"{address}:{port}"
+
+
 def process_packet(packet):
     global packet_count, total_bytes
 
@@ -101,7 +111,7 @@ def process_packet(packet):
 
     print(
         f"{color}[{time}] {protocol:<6} | "
-        f"{src_ip}:{src_port} -> {dst_ip}:{dst_port} | "
+        f"{format_endpoint(src_ip, src_port)} -> {format_endpoint(dst_ip, dst_port)} | "
         f"Size: {size} bytes"
     )
 
