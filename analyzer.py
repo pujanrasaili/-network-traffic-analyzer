@@ -7,6 +7,7 @@ from scapy.layers.inet6 import (
 from scapy.packet import NoPayload
 from colorama import Fore, Style, init
 from datetime import datetime
+from collections import Counter
 import csv
 import os
 
@@ -15,6 +16,8 @@ init(autoreset=True)
 
 LOG_FILE = "logs/traffic_log.csv"
 packet_count = 0
+total_bytes = 0
+protocol_counts = Counter()
 
 def setup_log():
     os.makedirs(os.path.dirname(os.path.abspath(LOG_FILE)), exist_ok=True)
@@ -72,7 +75,7 @@ def get_protocol(packet):
 
 
 def process_packet(packet):
-    global packet_count
+    global packet_count, total_bytes
 
     network, transport, _ = get_packet_layers(packet)
 
@@ -85,6 +88,8 @@ def process_packet(packet):
     src_ip = network.src
     dst_ip = network.dst
     size = len(packet)
+    total_bytes += size
+    protocol_counts[protocol] += 1
     time = datetime.now().strftime("%H:%M:%S")
 
     src_port = dst_port = "-"
@@ -107,18 +112,45 @@ def process_packet(packet):
         ])
 
 
+def reset_statistics():
+    global packet_count, total_bytes
+
+    packet_count = 0
+    total_bytes = 0
+    protocol_counts.clear()
+
+
+def print_summary():
+    print()
+    print(Fore.MAGENTA + "=" * 60)
+    print("Capture Summary")
+    print(f"Total IP packets: {packet_count}")
+    print(f"Total bytes: {total_bytes}")
+
+    for protocol, count in sorted(protocol_counts.items()):
+        print(f"{protocol}: {count}")
+
+    print(f"Log file: {LOG_FILE}")
+    print(Fore.MAGENTA + "=" * 60)
+
+
 def start_sniffing():
     setup_log()
+    reset_statistics()
+
     print(Fore.MAGENTA + "=" * 60)
     print(Fore.MAGENTA + "   NETWORK TRAFFIC ANALYZER")
-    print(Fore.MAGENTA + "   By: Pujan Rasaili | Bedfordshire University")
+    print(Fore.MAGENTA + "   By: Pujan Rasaili | University of Bedfordshire")
     print(Fore.MAGENTA + "=" * 60)
-    print(Fore.WHITE + "   Capturing packets... Press CTRL+C to stop\n")
+    print("Capturing packets... Press CTRL+C to stop")
+
     try:
         scapy.sniff(prn=process_packet, store=False)
     except KeyboardInterrupt:
-        print(f"\n{Fore.RED}Stopped! Total packets captured: {packet_count}")
-        print(Fore.YELLOW + f"Log saved to: {LOG_FILE}")
+        pass
+    finally:
+        print_summary()
+
 
 if __name__ == "__main__":
     start_sniffing()
