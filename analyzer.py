@@ -9,6 +9,8 @@ from colorama import Fore, Style, init
 from datetime import datetime
 from collections import Counter
 import argparse
+import sys
+from scapy.error import Scapy_Exception
 import csv
 import os
 
@@ -146,8 +148,13 @@ def print_summary():
 
 
 def start_sniffing(interface=None, count=None, timeout=None):
-    setup_log()
     reset_statistics()
+
+    try:
+        setup_log()
+    except OSError as error:
+        print(f"Unable to prepare log file: {error}", file=sys.stderr)
+        return 1
 
     print(Fore.MAGENTA + "=" * 60)
     print(Fore.MAGENTA + "   NETWORK TRAFFIC ANALYZER")
@@ -166,8 +173,13 @@ def start_sniffing(interface=None, count=None, timeout=None):
         scapy.sniff(prn=process_packet, store=False, **options)
     except KeyboardInterrupt:
         pass
+    except (OSError, ValueError, RuntimeError, Scapy_Exception) as error:
+        print(f"Capture failed: {error}", file=sys.stderr)
+        return 1
     finally:
         print_summary()
+
+    return 0
 
 
 def positive_integer(value):
@@ -213,7 +225,7 @@ def main(argv=None):
     if args.log_file is not None:
         LOG_FILE = args.log_file
 
-    start_sniffing(
+    return start_sniffing(
         interface=args.interface,
         count=args.count,
         timeout=args.timeout
@@ -221,4 +233,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
