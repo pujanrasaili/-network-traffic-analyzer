@@ -8,6 +8,7 @@ from scapy.packet import NoPayload
 from colorama import Fore, Style, init
 from datetime import datetime
 from collections import Counter
+import argparse
 import csv
 import os
 
@@ -134,7 +135,7 @@ def print_summary():
     print(Fore.MAGENTA + "=" * 60)
 
 
-def start_sniffing():
+def start_sniffing(interface=None, count=None, timeout=None):
     setup_log()
     reset_statistics()
 
@@ -145,12 +146,69 @@ def start_sniffing():
     print("Capturing packets... Press CTRL+C to stop")
 
     try:
-        scapy.sniff(prn=process_packet, store=False)
+        options = {}
+        if interface is not None:
+            options["iface"] = interface
+        if count is not None:
+            options["count"] = count
+        if timeout is not None:
+            options["timeout"] = timeout
+        scapy.sniff(prn=process_packet, store=False, **options)
     except KeyboardInterrupt:
         pass
     finally:
         print_summary()
 
 
+def positive_integer(value):
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("Expected an integer.")
+
+    if number <= 0:
+        raise argparse.ArgumentTypeError("Value must be greater than zero.")
+
+    return number
+
+
+def main(argv=None):
+    global LOG_FILE
+
+    parser = argparse.ArgumentParser(
+        description="Capture and analyze IPv4 and IPv6 network packets."
+    )
+
+    parser.add_argument(
+        "--interface", "-i",
+        help="Network interface to capture from"
+    )
+    parser.add_argument(
+        "--count", "-c",
+        type=positive_integer,
+        help="Stop after the specified number of captured packets"
+    )
+    parser.add_argument(
+        "--timeout", "-t",
+        type=positive_integer,
+        help="Stop capture after the specified number of seconds"
+    )
+    parser.add_argument(
+        "--log-file",
+        help="Custom CSV log file path"
+    )
+
+    args = parser.parse_args(argv)
+
+    if args.log_file is not None:
+        LOG_FILE = args.log_file
+
+    start_sniffing(
+        interface=args.interface,
+        count=args.count,
+        timeout=args.timeout
+    )
+
+
 if __name__ == "__main__":
-    start_sniffing()
+    main()
