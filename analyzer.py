@@ -12,9 +12,9 @@ LOG_FILE = "logs/traffic_log.csv"
 packet_count = 0
 
 def setup_log():
-    os.makedirs("logs", exist_ok=True)
-    if not os.path.exists(LOG_FILE):
-        with open(LOG_FILE, "w", newline="") as f:
+    os.makedirs(os.path.dirname(os.path.abspath(LOG_FILE)), exist_ok=True)
+    if not os.path.exists(LOG_FILE) or os.path.getsize(LOG_FILE) == 0:
+        with open(LOG_FILE, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(["Time", "Protocol", "Source IP", "Destination IP", "Source Port", "Dest Port", "Size"])
 
@@ -48,7 +48,7 @@ def process_packet(packet):
 
         print(f"{color}[{time}] {protocol:<5} | {src_ip}:{src_port} → {dst_ip}:{dst_port} | Size: {size} bytes")
 
-        with open(LOG_FILE, "a", newline="") as f:
+        with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow([time, protocol, src_ip, dst_ip, src_port, dst_port, size])
 
