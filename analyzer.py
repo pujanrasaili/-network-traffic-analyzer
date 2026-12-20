@@ -158,7 +158,7 @@ def start_sniffing(interface=None, count=None, timeout=None):
 
     print(Fore.MAGENTA + "=" * 60)
     print(Fore.MAGENTA + "   NETWORK TRAFFIC ANALYZER")
-    print(Fore.MAGENTA + "   By: Pujan Rasaili | University of Bedfordshire")
+    print(Fore.MAGENTA + "   By: Pujan Rasaili")
     print(Fore.MAGENTA + "=" * 60)
     print("Capturing packets... Press CTRL+C to stop")
 

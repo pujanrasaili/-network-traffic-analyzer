@@ -77,6 +77,4 @@ GitHub Actions runs automated tests on Windows and Linux.
 
 ## Author
 
-**Pujan Rasaili**
-
-BSc Software Engineering | University of Bedfordshire
+Pujan Rasaili
